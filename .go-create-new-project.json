@@ -1,0 +1,627 @@
+{
+  "status": "verified",
+  "reservation_id": "1c473d26c75808688942",
+  "created_at": "2026-08-24T11:45:00+00:00",
+  "date": "2026-08-24",
+  "tier": "large",
+  "path": "/Users/tog/Documents/Codex/2026-08-24/30个/astro-window-planner-yq",
+  "summary": {
+    "name": "卫星姿态与观测窗口规划台",
+    "repository_name": "astro-window-planner-yq",
+    "core_problem": "为天文卫星任务把轨道、目标坐标、姿态标定、避让角、载荷能力和资源预算组合成可审查、可发布的观测窗口与执行计划。",
+    "users": [
+      "卫星任务规划师",
+      "姿态工程师",
+      "天文观测员"
+    ],
+    "domain_objects": [
+      "ObservationTarget",
+      "OrbitSegment",
+      "AttitudeSnapshot",
+      "CalibrationBatch",
+      "VisibilityWindow",
+      "ObservationPlan",
+      "ResourceBudget",
+      "ReviewDecision",
+      "ObservationResult"
+    ],
+    "workflows": [
+      "登记目标天体和坐标",
+      "导入轨道与姿态能力",
+      "提交星敏感器标定批次",
+      "计算并审核可见窗口",
+      "消解冲突并优化观测计划",
+      "复核和发布计划",
+      "回填观测结果并追踪审计"
+    ],
+    "rules": [
+      "太阳或月球避让角不满足时窗口必须截断",
+      "姿态机动角速度超过载荷上限时任务不能排入计划",
+      "计划不能消耗超过能源、存储和机动预算",
+      "标定残差超过阈值时只能进入待复核状态",
+      "抢占高优先级任务必须保留姿态恢复间隔",
+      "已发布计划只能通过新版本变更"
+    ],
+    "modules": [
+      "天体坐标和轨道采样",
+      "四元数姿态计算",
+      "星敏感器残差评估",
+      "可见性窗口构建",
+      "冲突消解和计划优化",
+      "预算核算",
+      "复核与发布",
+      "异步窗口刷新",
+      "审计与观测反馈",
+      "HTTP API 与时序前端"
+    ],
+    "project_shape": "fullstack",
+    "professional_domain": "卫星姿态标定、天体可见性和任务排程",
+    "novelty_rationale": "它不是普通任务列表或报表，而是把四元数姿态、天体坐标、避让角、机动时间和资源预算落实为互相制约的可执行窗口与版本化计划。",
+    "specialized_rules": [
+      "太阳或月球避让角不满足时窗口必须截断",
+      "姿态机动角速度超过载荷上限时任务不能排入计划",
+      "计划不能消耗超过能源、存储和机动预算",
+      "标定残差超过阈值时只能进入待复核状态",
+      "抢占高优先级任务必须保留姿态恢复间隔",
+      "已发布计划只能通过新版本变更"
+    ],
+    "business_scenarios": [
+      "规划师创建目标后查看真实计算出的窗口",
+      "工程师提交标定结果后触发窗口有效性刷新",
+      "规划师提交候选任务并查看冲突与预算反馈",
+      "复核员批准计划后前端重新读取已发布版本"
+    ],
+    "production_entrypoints": [
+      {
+        "path": "internal/transport/http/router.go",
+        "symbol": "handleTargets",
+        "trigger": "前端提交目标坐标和载荷要求",
+        "downstream": "handleTargets -> service.CreateTarget -> plannerState -> dashboard"
+      },
+      {
+        "path": "internal/transport/http/router.go",
+        "symbol": "handleWindows",
+        "trigger": "前端请求指定轨道周期窗口",
+        "downstream": "handleWindows -> service.GenerateWindows -> astro -> plannerState"
+      },
+      {
+        "path": "internal/transport/http/router.go",
+        "symbol": "handlePlans",
+        "trigger": "前端提交候选观测任务",
+        "downstream": "handlePlans -> service.CreatePlan -> scheduler -> budget"
+      },
+      {
+        "path": "internal/transport/http/router.go",
+        "symbol": "handlePlans",
+        "trigger": "复核员确认计划发布",
+        "downstream": "handlePlans -> service.PublishPlan -> plannerState -> audit events"
+      }
+    ],
+    "domain_invariants": [
+      "同一目标的坐标版本必须与计算窗口的历元一致",
+      "窗口任务序列中的相邻姿态机动必须满足载荷角速度边界",
+      "发布计划的能源、存储和机动累计消耗必须低于预算",
+      "已发布计划的任务序列不可原地修改，只能创建递增版本"
+    ],
+    "go_file_responsibilities": [
+      {
+        "path": "cmd/server/main.go",
+        "responsibility": "组装卫星观测规划服务并管理 HTTP 生命周期",
+        "business_scenario": "启动规划台并载入演示任务",
+        "called_by": "main -> app.New -> http.Server"
+      },
+      {
+        "path": "internal/app/application.go",
+        "responsibility": "装配领域服务、仓储、后台刷新器和路由",
+        "business_scenario": "启动完整应用依赖图业务处理场景链路",
+        "called_by": "cmd/server/main.go"
+      },
+      {
+        "path": "internal/config/config.go",
+        "responsibility": "解析端口、预算、避让角和刷新周期配置",
+        "business_scenario": "按环境启动不同任务规划策略",
+        "called_by": "internal/app/application.go"
+      },
+      {
+        "path": "internal/domain/ids.go",
+        "responsibility": "定义目标、标定、窗口和计划的强类型标识",
+        "business_scenario": "跨模块传递稳定业务标识业务处理场景链路",
+        "called_by": "domain entities and repositories"
+      },
+      {
+        "path": "internal/domain/errors.go",
+        "responsibility": "定义领域冲突、预算不足和校准失效错误",
+        "business_scenario": "向 API 返回可解释的专业失败原因",
+        "called_by": "services and handlers"
+      },
+      {
+        "path": "internal/domain/target.go",
+        "responsibility": "维护观测目标坐标、优先级和载荷要求",
+        "business_scenario": "创建与更新天文观测目标业务处理场景链路",
+        "called_by": "target service"
+      },
+      {
+        "path": "internal/domain/orbit.go",
+        "responsibility": "维护轨道历元、轨道段和位置采样状态",
+        "business_scenario": "导入任务轨道并生成采样上下文",
+        "called_by": "orbit service"
+      },
+      {
+        "path": "internal/domain/attitude.go",
+        "responsibility": "维护四元数姿态、角速度和机动能力",
+        "business_scenario": "记录姿态状态并校验机动边界",
+        "called_by": "attitude service"
+      },
+      {
+        "path": "internal/domain/calibration.go",
+        "responsibility": "维护星敏感器标定批次、残差和置信度",
+        "business_scenario": "提交标定结果并决定可用状态",
+        "called_by": "calibration service"
+      },
+      {
+        "path": "internal/domain/constraint.go",
+        "responsibility": "表示太阳、月球、地平线和载荷约束",
+        "business_scenario": "计算观测窗口是否满足约束",
+        "called_by": "constraint service"
+      },
+      {
+        "path": "internal/domain/window.go",
+        "responsibility": "维护候选观测窗口及其截断原因",
+        "business_scenario": "建立可见窗口并追踪状态业务处理场景链路",
+        "called_by": "window service"
+      },
+      {
+        "path": "internal/domain/plan.go",
+        "responsibility": "维护观测计划版本、任务顺序和发布状态",
+        "business_scenario": "发布可执行观测计划业务处理场景链路",
+        "called_by": "plan service"
+      },
+      {
+        "path": "internal/domain/observation.go",
+        "responsibility": "维护计划内观测任务的执行反馈",
+        "business_scenario": "回填观测结果并更新窗口状态",
+        "called_by": "observation service"
+      },
+      {
+        "path": "internal/domain/budget.go",
+        "responsibility": "维护能源、存储和姿态机动预算",
+        "business_scenario": "阻止超预算计划进入发布业务处理场景链路",
+        "called_by": "budget service"
+      },
+      {
+        "path": "internal/domain/review.go",
+        "responsibility": "维护冲突复核、批准和驳回状态",
+        "business_scenario": "处理高风险计划的人工复核",
+        "called_by": "review service"
+      },
+      {
+        "path": "internal/domain/events.go",
+        "responsibility": "定义窗口生成、计划冲突和发布事件",
+        "business_scenario": "驱动审计与后台刷新业务处理场景链路",
+        "called_by": "services and jobs"
+      },
+      {
+        "path": "internal/repository/target_store.go",
+        "responsibility": "提供目标实体的并发安全存取",
+        "business_scenario": "服务层读写目标库业务处理场景链路",
+        "called_by": "target service"
+      },
+      {
+        "path": "internal/repository/orbit_store.go",
+        "responsibility": "提供轨道段和采样点的版本化存取",
+        "business_scenario": "服务层读取轨道上下文业务处理场景链路",
+        "called_by": "orbit service"
+      },
+      {
+        "path": "internal/repository/attitude_store.go",
+        "responsibility": "提供姿态快照和机动记录存取",
+        "business_scenario": "服务层读取姿态边界业务处理场景链路",
+        "called_by": "attitude service"
+      },
+      {
+        "path": "internal/repository/calibration_store.go",
+        "responsibility": "提供标定批次和残差明细存取",
+        "business_scenario": "服务层读取最新有效标定业务处理场景链路",
+        "called_by": "calibration service"
+      },
+      {
+        "path": "internal/repository/window_store.go",
+        "responsibility": "提供窗口候选的查询、替换和状态更新",
+        "business_scenario": "服务层维护窗口生命周期业务处理场景链路",
+        "called_by": "window service"
+      },
+      {
+        "path": "internal/repository/plan_store.go",
+        "responsibility": "提供计划版本和任务序列的乐观锁存取",
+        "business_scenario": "服务层发布与回滚计划业务处理场景链路",
+        "called_by": "plan service"
+      },
+      {
+        "path": "internal/repository/review_store.go",
+        "responsibility": "提供复核记录和独立审批人约束存取",
+        "business_scenario": "服务层推进复核状态业务处理场景链路",
+        "called_by": "review service"
+      },
+      {
+        "path": "internal/repository/event_store.go",
+        "responsibility": "提供领域事件追加和游标读取",
+        "business_scenario": "后台作业消费规划事件业务处理场景链路",
+        "called_by": "event dispatcher"
+      },
+      {
+        "path": "internal/astro/angle.go",
+        "responsibility": "实现角度归一化、弧度转换和最短角差计算",
+        "business_scenario": "统一天体与姿态计算单位业务处理场景链路",
+        "called_by": "astro geometry services"
+      },
+      {
+        "path": "internal/astro/vector.go",
+        "responsibility": "实现三维向量点积、叉积和夹角计算",
+        "business_scenario": "计算目标方向与避让方向关系",
+        "called_by": "visibility calculator"
+      },
+      {
+        "path": "internal/astro/quaternion.go",
+        "responsibility": "实现四元数归一化、乘法和旋转向量",
+        "business_scenario": "将载荷视轴转换到惯性坐标系",
+        "called_by": "attitude solver"
+      },
+      {
+        "path": "internal/astro/coordinates.go",
+        "responsibility": "实现赤经赤纬与地固坐标转换",
+        "business_scenario": "把目标天体坐标投影到观测时刻",
+        "called_by": "target service"
+      },
+      {
+        "path": "internal/astro/propagation.go",
+        "responsibility": "实现简化轨道传播和历元插值",
+        "business_scenario": "生成窗口计算所需卫星位置",
+        "called_by": "orbit service"
+      },
+      {
+        "path": "internal/astro/sun_moon.go",
+        "responsibility": "计算太阳月球方向和避让角阈值",
+        "business_scenario": "裁剪不安全观测区间业务处理场景链路",
+        "called_by": "constraint service"
+      },
+      {
+        "path": "internal/astro/horizon.go",
+        "responsibility": "计算地平线高度角和地面站可见性",
+        "business_scenario": "排除低仰角观测窗口业务处理场景链路",
+        "called_by": "visibility calculator"
+      },
+      {
+        "path": "internal/astro/slew.go",
+        "responsibility": "计算姿态机动角、时间和角速度需求",
+        "business_scenario": "校验连续任务之间的机动可行性",
+        "called_by": "scheduler生产调用关系"
+      },
+      {
+        "path": "internal/astro/residuals.go",
+        "responsibility": "计算星敏感器观测残差和统计置信区间",
+        "business_scenario": "判定标定批次是否可用于排程",
+        "called_by": "calibration service"
+      },
+      {
+        "path": "internal/astro/visibility.go",
+        "responsibility": "组合轨道、坐标和约束生成可见性片段",
+        "business_scenario": "为候选窗口提供专业计算结果",
+        "called_by": "window builder"
+      },
+      {
+        "path": "internal/service/target_service.go",
+        "responsibility": "编排目标注册、坐标校验和优先级更新",
+        "business_scenario": "前端创建观测目标业务处理场景链路",
+        "called_by": "target handler"
+      },
+      {
+        "path": "internal/service/orbit_service.go",
+        "responsibility": "编排轨道导入、历元校验和采样刷新",
+        "business_scenario": "前端提交轨道上下文业务处理场景链路",
+        "called_by": "orbit handler"
+      },
+      {
+        "path": "internal/service/attitude_service.go",
+        "responsibility": "编排姿态快照和载荷机动能力更新",
+        "business_scenario": "前端更新卫星姿态能力业务处理场景链路",
+        "called_by": "attitude handler"
+      },
+      {
+        "path": "internal/service/calibration_service.go",
+        "responsibility": "编排标定批次、残差评估和有效性状态",
+        "business_scenario": "前端提交标定结果业务处理场景链路",
+        "called_by": "calibration handler"
+      },
+      {
+        "path": "internal/service/constraint_service.go",
+        "responsibility": "编排避让角、载荷和地面站约束配置",
+        "business_scenario": "前端调整任务约束业务处理场景链路",
+        "called_by": "constraint handler"
+      },
+      {
+        "path": "internal/service/window_service.go",
+        "responsibility": "编排窗口构建、截断原因和状态迁移",
+        "business_scenario": "用户生成目标观测窗口业务处理场景链路",
+        "called_by": "window handler"
+      },
+      {
+        "path": "internal/service/plan_service.go",
+        "responsibility": "编排任务排序、预算核算、冲突检查和发布",
+        "business_scenario": "用户生成并发布观测计划业务处理场景链路",
+        "called_by": "plan handler"
+      },
+      {
+        "path": "internal/service/observation_service.go",
+        "responsibility": "编排执行回填和观测结果状态变化",
+        "business_scenario": "用户记录实际观测结果业务处理场景链路",
+        "called_by": "observation handler"
+      },
+      {
+        "path": "internal/service/budget_service.go",
+        "responsibility": "编排能源、存储和机动预算核算",
+        "business_scenario": "计划发布前进行资源检查业务处理场景链路",
+        "called_by": "plan service"
+      },
+      {
+        "path": "internal/service/review_service.go",
+        "responsibility": "编排冲突复核、独立审批和驳回原因",
+        "business_scenario": "复核高风险计划业务处理场景链路",
+        "called_by": "review handler"
+      },
+      {
+        "path": "internal/service/audit_service.go",
+        "responsibility": "将领域操作转化为结构化审计事件",
+        "business_scenario": "追踪计划和标定的变更来源",
+        "called_by": "all application services"
+      },
+      {
+        "path": "internal/service/dashboard_service.go",
+        "responsibility": "聚合窗口、预算、冲突和发布状态",
+        "business_scenario": "前端加载任务总览业务处理场景链路",
+        "called_by": "dashboard handler"
+      },
+      {
+        "path": "internal/scheduler/window_builder.go",
+        "responsibility": "按时间步扫描可见性并合并连续片段",
+        "business_scenario": "批量生成候选观测窗口业务处理场景链路",
+        "called_by": "window service"
+      },
+      {
+        "path": "internal/scheduler/conflict_resolver.go",
+        "responsibility": "按优先级和机动间隔消解窗口冲突",
+        "business_scenario": "生成无重叠任务序列业务处理场景链路",
+        "called_by": "plan service"
+      },
+      {
+        "path": "internal/scheduler/plan_optimizer.go",
+        "responsibility": "在预算约束下选择最大价值观测集合",
+        "business_scenario": "优化观测计划覆盖率业务处理场景链路",
+        "called_by": "plan service"
+      },
+      {
+        "path": "internal/scheduler/budget_tracker.go",
+        "responsibility": "逐任务累计能源、存储和机动消耗",
+        "business_scenario": "发布前验证资源余额业务处理场景链路",
+        "called_by": "budget service"
+      },
+      {
+        "path": "internal/scheduler/recovery_planner.go",
+        "responsibility": "为抢占任务安排姿态恢复和安全间隔",
+        "business_scenario": "高优先级任务插入计划业务处理场景链路",
+        "called_by": "conflict resolver"
+      },
+      {
+        "path": "internal/scheduler/window_refresh.go",
+        "responsibility": "根据最新轨道和标定状态刷新过期窗口",
+        "business_scenario": "后台周期刷新任务规划业务处理场景链路",
+        "called_by": "refresh job生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/router.go",
+        "responsibility": "注册全量领域 API 和静态前端入口",
+        "business_scenario": "提供浏览器与服务入口业务处理场景链路",
+        "called_by": "application bootstrap"
+      },
+      {
+        "path": "internal/transport/http/middleware.go",
+        "responsibility": "提供请求 ID、限流、恢复和访问日志",
+        "business_scenario": "保护 API 并关联审计上下文",
+        "called_by": "HTTP server生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/json.go",
+        "responsibility": "统一 JSON 解码、编码和错误响应",
+        "business_scenario": "保持前端 API 协议一致",
+        "called_by": "all HTTP handlers"
+      },
+      {
+        "path": "internal/transport/http/target_handler.go",
+        "responsibility": "处理目标创建、列表和详情请求",
+        "business_scenario": "前端管理天文目标业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/orbit_handler.go",
+        "responsibility": "处理轨道导入和采样摘要请求",
+        "business_scenario": "前端管理轨道上下文业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/calibration_handler.go",
+        "responsibility": "处理标定提交和残差报告请求",
+        "business_scenario": "前端完成姿态标定业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/window_handler.go",
+        "responsibility": "处理窗口生成、列表和截断详情请求",
+        "business_scenario": "前端查看可见窗口业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/plan_handler.go",
+        "responsibility": "处理计划创建、冲突检查和发布请求",
+        "business_scenario": "前端编排观测计划业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/review_handler.go",
+        "responsibility": "处理计划复核、批准和驳回请求",
+        "business_scenario": "前端完成人工复核业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/dashboard_handler.go",
+        "responsibility": "处理总览指标和最近事件请求",
+        "business_scenario": "前端加载任务驾驶舱业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/transport/http/health_handler.go",
+        "responsibility": "处理健康、就绪和版本信息请求",
+        "business_scenario": "运维检查服务可用性业务处理场景链路",
+        "called_by": "router生产调用关系"
+      },
+      {
+        "path": "internal/jobs/worker.go",
+        "responsibility": "管理后台任务队列、重试和优雅停止",
+        "business_scenario": "持续执行窗口刷新和审计落盘",
+        "called_by": "application bootstrap"
+      },
+      {
+        "path": "internal/jobs/window_refresh_job.go",
+        "responsibility": "消费刷新事件并重建受影响窗口",
+        "business_scenario": "轨道或标定变化后自动刷新",
+        "called_by": "worker生产调用关系"
+      },
+      {
+        "path": "internal/jobs/audit_flush_job.go",
+        "responsibility": "批量读取事件并写入审计快照",
+        "business_scenario": "异步保存业务变更记录业务处理场景链路",
+        "called_by": "worker生产调用关系"
+      },
+      {
+        "path": "internal/observability/metrics.go",
+        "responsibility": "记录 API、窗口和计划的运行指标",
+        "business_scenario": "为总览和健康检查提供指标",
+        "called_by": "services and middleware"
+      },
+      {
+        "path": "internal/observability/audit.go",
+        "responsibility": "维护结构化审计记录和查询过滤",
+        "business_scenario": "前端查看领域操作历史业务处理场景链路",
+        "called_by": "audit service"
+      },
+      {
+        "path": "internal/observability/tracing.go",
+        "responsibility": "为规划链路生成关联追踪上下文",
+        "business_scenario": "定位跨服务计算耗时业务处理场景链路",
+        "called_by": "middleware and jobs"
+      },
+      {
+        "path": "internal/persistence/snapshot.go",
+        "responsibility": "序列化应用状态快照并恢复内存仓储",
+        "business_scenario": "开发环境重启后保留规划数据",
+        "called_by": "application bootstrap"
+      },
+      {
+        "path": "internal/persistence/journal.go",
+        "responsibility": "追加领域事件日志并提供重放游标",
+        "business_scenario": "恢复审计和后台任务进度业务处理场景链路",
+        "called_by": "event store生产调用关系"
+      },
+      {
+        "path": "internal/seed/demo.go",
+        "responsibility": "构造具有真实坐标与预算的演示任务数据",
+        "business_scenario": "首次启动展示可操作工作台",
+        "called_by": "application bootstrap"
+      }
+    ],
+    "go_module_dependencies": [
+      "WindowService 依赖 Astro.Visibility 和 OrbitStore 生成候选窗口",
+      "PlanService 依赖 Scheduler.ConflictResolver 与 BudgetService 消解冲突并核算资源",
+      "CalibrationService 发布事件后由 Jobs.WindowRefreshJob 重建受影响窗口",
+      "HTTP handlers 只依赖应用服务接口并由 AuditService 记录业务变化"
+    ],
+    "complexity_evidence": {
+      "workflow_count": 7,
+      "stateful_aggregate_count": 9,
+      "integration_count": 6,
+      "why_scale_is_necessary": "规模来自坐标与姿态计算、窗口状态机、计划版本、资源预算、人工复核、异步刷新和审计链路的组合；每个模块都参与至少一条可执行的规划主流程，而不是堆叠独立 CRUD。"
+    },
+    "frontend_dir": "web",
+    "frontend_manifest": "web/package.json",
+    "frontend_entry": "web/src/main.ts",
+    "frontend_build_cmd": "npm run build",
+    "frontend_package_manager": "npm",
+    "frontend_node_version": "22",
+    "frontend_api_base": "/v1",
+    "frontend_api_operations": [
+      {
+        "method": "POST",
+        "path": "/v1/targets"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/targets"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/orbits"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/orbits"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/calibrations"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/calibrations"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/windows/generate"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/windows"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/plans"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/plans"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/plans/{id}/publish"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/dashboard"
+      }
+    ],
+    "frontend_e2e_write_path": "/v1/targets",
+    "frontend_e2e_read_path": "/v1/targets",
+    "frontend_dist": "web/dist",
+    "frontend_complexity": {
+      "page_count": 7,
+      "workflow_count": 5,
+      "api_operation_count": 12,
+      "why_frontend_is_not_simple": "前端包含时间轴窗口裁剪、计划冲突标记、预算反馈、标定残差状态、发布复核和结果回填等交互，必须持续读取 Go API 的真实状态变化而不是展示 mock 数据。"
+    },
+    "planned_go_production_files": 72,
+    "planned_go_effective_lines": 6800
+  },
+  "fingerprint": "e6a98c52a7ab9a11598af1d6380eb01b0fb83f028986fb62e0aa0c5cc10827ad",
+  "preexisting": false,
+  "verified_at": "2026-08-24T12:34:57+00:00",
+  "go_production_files": 72,
+  "go_effective_lines": 5607,
+  "test_files": 0
+}
