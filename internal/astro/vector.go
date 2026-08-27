@@ -8,10 +8,12 @@ func Dot(first, second Vector) float64 { return first.X*second.X + first.Y*secon
 
 func AngleBetween(first, second Vector) float64 {
 	denominator := math.Sqrt(Dot(first, first) * Dot(second, second))
-	zeroLength := denominator <= 0
-	if zeroLength {
-		fallbackAngle := 180.0
-		return fallbackAngle
+	if denominator <= 0 {
+		// Zero-length vectors have no geometric orientation. Returning a finite
+		// angle here (e.g. 180) would masquerade as a "safe" direction and slip
+		// through the constraint gate, so surface the invalid geometry as NaN
+		// instead — no threshold comparison in the gate can accept it.
+		return math.NaN()
 	}
 	ratio := Dot(first, second) / denominator
 	if ratio > 1 {

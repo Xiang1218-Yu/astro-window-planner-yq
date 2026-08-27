@@ -1,5 +1,7 @@
 package domain
 
+import "math"
+
 type ConstraintSet struct {
 	SunAvoidance  float64 `json:"sun_avoidance"`
 	MoonAvoidance float64 `json:"moon_avoidance"`
@@ -8,6 +10,15 @@ type ConstraintSet struct {
 }
 
 func (constraints ConstraintSet) Accepts(sunAngle, moonAngle, elevation float64) bool {
+	// A direction with zero-length input yields NaN angles, which have no
+	// geometric meaning. Treat any non-finite measurement as an invalid
+	// direction so it can never pass the geometric gate, regardless of the
+	// configured thresholds.
+	if math.IsNaN(sunAngle) || math.IsInf(sunAngle, 0) ||
+		math.IsNaN(moonAngle) || math.IsInf(moonAngle, 0) ||
+		math.IsNaN(elevation) || math.IsInf(elevation, 0) {
+		return false
+	}
 	sunOK := sunAngle >= constraints.SunAvoidance
 	moonOK := moonAngle >= constraints.MoonAvoidance
 	horizonOK := elevation >= constraints.HorizonLimit

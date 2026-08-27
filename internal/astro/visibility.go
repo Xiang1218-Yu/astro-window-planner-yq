@@ -1,6 +1,9 @@
 package astro
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 func ScoreVisibility(target, position Vector, sunAngle, moonAngle, elevation float64) float64 {
 	angle := AngleBetween(target, position)
@@ -12,6 +15,12 @@ func ScoreVisibility(target, position Vector, sunAngle, moonAngle, elevation flo
 	safety := (sunAngle/180 + moonAngle/180) / 2
 	horizon := (elevation + 90) / 180
 	score := (1-geometry)*0.35 + safety*0.4 + horizon*0.25
+	// Invalid geometry (e.g. zero-length vectors) propagates as NaN, which the
+	// clamp guards below do not catch because every NaN comparison is false.
+	// Surface that as an unusable quality instead of leaking NaN into the score.
+	if math.IsNaN(score) || math.IsInf(score, 0) {
+		return 0
+	}
 	if score < 0 {
 		return 0
 	}
