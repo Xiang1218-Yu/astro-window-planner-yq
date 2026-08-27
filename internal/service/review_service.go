@@ -9,9 +9,12 @@ import (
 
 func ReviewPlan(planID, reviewer, decision, reason string) (domain.Review, error) {
 	review := domain.Review{PlanID: planID, Reviewer: strings.TrimSpace(reviewer), Decision: strings.TrimSpace(decision), Reason: strings.TrimSpace(reason)}
-	complete := review.Complete()
-	if !complete {
+	if review.PlanID == "" || review.Reviewer == "" {
 		return domain.Review{}, fmt.Errorf("复核信息不完整")
+	}
+	// 复核决定只能是明确的通过或拒绝；未决的中间状态（如 pending）不得落盘复核事件。
+	if review.Decision != domain.DecisionApproved && review.Decision != domain.DecisionRejected {
+		return domain.Review{}, fmt.Errorf("复核决定必须是 approved 或 rejected")
 	}
 	plannerState.Lock()
 	plannerState.events = append(plannerState.events, domain.Event{ID: fmt.Sprintf("event-%d", len(plannerState.events)+1), Kind: "plan.reviewed", AggregateID: planID, Detail: review.Decision, At: timeNow()})

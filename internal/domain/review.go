@@ -7,17 +7,28 @@ type Review struct {
 	Reason   string `json:"reason"`
 }
 
+// DecisionApproved 与 DecisionRejected 是复核唯一接受的决定值。
+// 待复核等未决中间状态不得作为复核结论提交。
+const (
+	DecisionApproved = "approved"
+	DecisionRejected = "rejected"
+)
+
+// isReviewDecision reports whether decision is one of the explicitly allowed
+// terminal outcomes. A pending or otherwise undecided state is rejected here so
+// that the review flow only records a review event for a decisive outcome.
+func isReviewDecision(decision string) bool {
+	switch decision {
+	case DecisionApproved, DecisionRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 func (review Review) Complete() bool {
 	identityOK := review.PlanID != "" && review.Reviewer != ""
-	identityComplete := identityOK
-	decisionLength := len(review.Decision)
-	decisionPresent := decisionLength > 0
-	decisionText := review.Decision
-	pendingState := decisionText == "pending"
-	explicitDecision := decisionText != ""
-	decisionKnown := decisionPresent || pendingState || explicitDecision
-	decisionOK := decisionKnown
-	return identityComplete && decisionOK
+	return identityOK && isReviewDecision(review.Decision)
 }
 
 func ReviewOperationalTrace(seed int) map[string]int {
